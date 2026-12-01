@@ -155,6 +155,7 @@ public static class IconService
                 image = await Task.Run(() =>
                 {
                     using var s = File.OpenRead(item.Path);
+                    if (DecodeTurned(s, pixels) is { } turned) return (IImage)turned;
                     return (IImage)Bitmap.DecodeToWidth(s, pixels, BitmapInterpolationMode.MediumQuality);
                 });
             }
@@ -176,6 +177,33 @@ public static class IconService
         }
     }
 
+    /// <summary>
+    /// Phones and cameras save photos sideways with a note (EXIF orientation) saying how to turn them, which Avalonia's
+    /// own decoder ignores. Returns such a photo the right way up, no wider than <paramref name="maxWidth"/>; null when
+    /// the picture needs no turning (the stream is then back at its start).
+    /// </summary>
+    internal static Bitmap? DecodeTurned(Stream s, int maxWidth)
+    {
+        var data = SkiaSharp.SKData.Create(s);
+        s.Position = 0;
+        using (data)
+        using (var codec = data is null ? null : SkiaSharp.SKCodec.Create(data))
+        {
+            if (codec is null) return null;
+            var origin = codec.EncodedOrigin;
+            if ((int)origin is < 2 or > 8) return null;
+            var info = new SkiaSharp.SKImageInfo(codec.Info.Width, codec.Info.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
+            using var raw = new SkiaSharp.SKBitmap(info);
+            if (codec.GetPixels(info, raw.GetPixels()) is not (SkiaSharp.SKCodecResult.Success or SkiaSharp.SKCodecResult.IncompleteInput)) return null;
+            var shownWidth = (int)origin >= 5 ? info.Height : info.Width; // 5–8 lie on their side
+            if (shownWidth <= maxWidth) return pxdImageViewer.ImageLoader.Orient(raw, origin);
+            var scale = (double)maxWidth / shownWidth;
+            var small = info.WithSize(Math.Max(1, (int)Math.Round(info.Width * scale)), Math.Max(1, (int)Math.Round(info.Height * scale)));
+            using var scaled = raw.Resize(small, new SkiaSharp.SKSamplingOptions(SkiaSharp.SKFilterMode.Linear, SkiaSharp.SKMipmapMode.Linear));
+            return pxdImageViewer.ImageLoader.Orient(scaled ?? raw, origin);
+        }
+    }
+
     /// <summary>A large preview image for the preview pane (not cached).</summary>
     public static async Task<IImage?> LoadPreviewAsync(string path, int pixels, CancellationToken ct)
     {
@@ -187,6 +215,7 @@ public static class IconService
                 return await Task.Run(() =>
                 {
                     using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    if (DecodeTurned(s, pixels) is { } turned) return (IImage)turned;
                     var bmp = new Bitmap(s);
                     if (bmp.PixelSize.Width <= pixels) return (IImage)bmp;
                     // Huge photos: keep memory sane by decoding a downscaled copy.

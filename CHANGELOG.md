@@ -3,6 +3,18 @@
 Internal log of what each version added. Not shown in the app yet.
 Bump `<Version>` in `pxdCommander.csproj` for every release, and add an entry here.
 
+## 1.4.7 (2026-11-30)
+- Photos show the right way up in the preview pane and Quick Look: the orientation the camera or phone saved in the
+  file (EXIF, all eight) is applied. The image viewer already did.
+
+## 1.4.6 (2026-11-30)
+- "Show in folder" from browsers and other apps selects the file and scrolls to it (several files too). Windows only
+  passes the folder when it opens it; the file name comes afterwards through the shell's window list, which Commander
+  now answers for 10 seconds after a folder is opened from outside (Core/ShellSelect.cs). If the folder is already the
+  tab in front, that tab is used instead of opening another.
+- Downloads sorts newest first, with folders and files mixed so the newest is on top. It keeps its own order: changing
+  the sort there is remembered for Downloads only, and other folders keep the tab's sort.
+
 ## 1.4.5 (2026-11-17)
 - Settings is a list of pages on the left (Files, Look, Behaviour, Windows, About) with the chosen page on the right,
   grouped under small headings, instead of one long list. It reopens on the page last looked at. About shows the

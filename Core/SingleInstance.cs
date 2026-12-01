@@ -10,8 +10,15 @@ namespace pxdCommander.Core;
 public static class SingleInstance
 {
     private static Mutex? _mutex;
-    private static string PipeName => "pxdCommander-" + Environment.UserName;
-    internal static string MutexName => @"Local\pxdCommander.Instance." + Environment.UserName;
+    private static string PipeName => "pxdCommander-" + Environment.UserName + TestSuffix;
+    internal static string MutexName => @"Local\pxdCommander.Instance." + Environment.UserName + TestSuffix;
+    // A test run with its own data folder is its own instance: it never reaches the user's running copy.
+    private static readonly string TestSuffix =
+        Environment.GetEnvironmentVariable("PXDCMD_DATA") is { Length: > 0 } d ? "." + string.Concat(d.Where(char.IsLetterOrDigit)) : "";
+
+    /// <summary>First word of a request to select files in a folder that was just opened (the rest are their paths).</summary>
+    public const string Select = "--select";
+
 
     /// <summary>Whether a copy is already open for this user (without becoming the open copy).</summary>
     public static bool AnotherCopyRunning()
@@ -30,14 +37,23 @@ public static class SingleInstance
         _mutex = new Mutex(true, MutexName, out var first);
         if (first)
             return false;
+        // Ours was only a look: holding on to it while we listen for a selection would keep the name alive after the
+        // open copy closes, and the next launch would wait for a copy that's gone.
+        _mutex.Dispose();
+        _mutex = null;
+        return Send(paths);
+    }
 
+    /// <summary>Passes a request to the open copy.</summary>
+    public static bool Send(IReadOnlyList<string> paths)
+    {
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
             client.Connect(2000);
             using var writer = new StreamWriter(client);
             // Relative paths mean something only in this process's working folder.
-            writer.WriteLine(JsonSerializer.Serialize(paths.Select(SafeFullPath).ToArray()));
+            writer.WriteLine(JsonSerializer.Serialize(paths.Select(p => p == Select ? p : SafeFullPath(p)).ToArray()));
             writer.Flush();
             return true;
         }

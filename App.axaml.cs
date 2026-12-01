@@ -53,6 +53,9 @@ public partial class App : Application
             };
             SingleInstance.Received += paths => Dispatcher.UIThread.Post(() => OnHandOff(paths));
             SingleInstance.StartServer();
+            // Opened by another app's "Show in folder": the file to select comes a moment later.
+            if (Program.ShowInFolderTarget is { } folder)
+                ShellSelect.ListenInBackground(folder, paths => Dispatcher.UIThread.Post(() => OnHandOff([SingleInstance.Select, .. paths])));
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -70,9 +73,24 @@ public partial class App : Application
             w.Activate();
             return;
         }
-        foreach (var p in paths) target.OpenInNewTab(p, false);
+        if (paths[0] == SingleInstance.Select)
+        {
+            Reveal(target, paths.Skip(1).ToList());
+            return;
+        }
+        // Already looking at that folder: no second tab of it.
+        if (paths is not [var only] || !PathUtil.Same(target.CurrentView?.CurrentPath, only) || target.CurrentView!.IsSearch)
+            foreach (var p in paths) target.OpenInNewTab(p, false);
         if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
         target.Activate();
+    }
+
+    /// <summary>Selects files in the tab that just opened their folder (or a new one, if it's gone meanwhile).</summary>
+    private static void Reveal(MainWindow target, IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0 || Path.GetDirectoryName(paths[0]) is not { } folder) return;
+        if (!PathUtil.Same(target.CurrentView?.CurrentPath, folder)) target.OpenInNewTab(folder, false);
+        _ = target.CurrentView?.RevealAsync(paths.Where(p => PathUtil.Same(Path.GetDirectoryName(p), folder)).Select(p => Path.GetFileName(p)).ToList());
     }
 
     public static void NewWindow(string? path)

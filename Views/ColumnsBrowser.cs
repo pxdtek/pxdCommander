@@ -167,7 +167,7 @@ public sealed class ColumnsBrowser : UserControl
 
     private MillerColumn AddColumn(string path)
     {
-        var column = new MillerColumn(path, _sort, _host);
+        var column = new MillerColumn(path, SortSpec.For(path, _sort), _host);
         column.Container.Width = ColumnWidth;
         _columns.Add(column);
         _strip.Children.Add(column.Container);
@@ -296,7 +296,7 @@ public sealed class ColumnsBrowser : UserControl
     public void SetSort(SortSpec sort)
     {
         _sort = sort;
-        foreach (var c in _columns) c.Listing.SetSort(sort);
+        foreach (var c in _columns) c.Listing.SetSort(SortSpec.For(c.Path, sort));
     }
 
     public void ApplyView()

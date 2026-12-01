@@ -79,7 +79,7 @@ public sealed class FolderView : UserControl, IItemViewHost
         _app = app;
         CurrentPath = path;
         Mode = mode;
-        Sort = sort;
+        TabSort = sort;
 
         _backBtn = NavButton("back", "Back (Alt+Left)", GoBack);
         _forwardBtn = NavButton("forward", "Forward (Alt+Right)", GoForward);
@@ -188,7 +188,28 @@ public sealed class FolderView : UserControl, IItemViewHost
         }, RoutingStrategies.Tunnel);
 
         BuildView();
-        _ = LoadAsync(path, null, recordVisit: false);
+        _firstLoad = LoadAsync(path, null, recordVisit: false);
+    }
+
+    private Task _firstLoad = Task.CompletedTask;
+
+    /// <summary>Another app's "Show in folder": selects these files of this folder and scrolls to them.</summary>
+    public async Task RevealAsync(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return;
+        await _firstLoad;
+        // A filter or search could be hiding it, and Columns may be deeper: start from the plain folder then.
+        if (IsSearch || !string.IsNullOrEmpty(_filter.Text) || ActiveListing?.Find(names[0]) is null)
+            await NavigateAsync(CurrentPath, names[0], addHistory: false);
+        if (ActiveListing?.Find(names[0]) is { } first)
+        {
+            SelectAndReveal(first);
+            if (names.Count > 1 && ActiveListing is { } l)
+                ActiveSelection?.Add(names.Skip(1).Select(l.Find).OfType<FileItem>());
+        }
+        else SelectWhenItAppears(names[0]);
+        FocusList();
+        _app.SelectionChanged(this);
     }
 
     private bool _narrow;
@@ -217,7 +238,10 @@ public sealed class FolderView : UserControl, IItemViewHost
 
     public string CurrentPath { get; private set; }
     public ViewMode Mode { get; private set; }
-    public SortSpec Sort { get; private set; }
+    /// <summary>The tab's own order, used everywhere except in Downloads.</summary>
+    public SortSpec TabSort { get; private set; }
+    /// <summary>The order in effect where the tab is now.</summary>
+    public SortSpec Sort => IsSearch ? TabSort : SortSpec.For(ActiveFolder, TabSort);
     public bool IsSearch => _listing?.IsSearch == true;
     public string? SearchText => IsSearch ? _searchText : null;
     public bool CanGoBack => _back.Count > 0 || IsSearch;
@@ -252,8 +276,8 @@ public sealed class FolderView : UserControl, IItemViewHost
     {
         Path = _beforeSearch?.Path ?? CurrentPath,
         View = _beforeSearch?.Mode ?? Mode,
-        Sort = Sort.Key,
-        Descending = Sort.Descending,
+        Sort = TabSort.Key,
+        Descending = TabSort.Descending,
     };
 
     // ---- Views ---------------------------------------------------------------------------------------------------------
@@ -285,7 +309,7 @@ public sealed class FolderView : UserControl, IItemViewHost
 
     private ColumnsBrowser CreateColumns()
     {
-        var c = new ColumnsBrowser(this, Sort);
+        var c = new ColumnsBrowser(this, TabSort);
         c.DeepestChanged += path =>
         {
             CurrentPath = path;
@@ -349,9 +373,16 @@ public sealed class FolderView : UserControl, IItemViewHost
     public void SetSort(SortKey key, bool? descending = null)
     {
         var desc = descending ?? (Sort.Key == key ? !Sort.Descending : key is SortKey.Modified or SortKey.Size or SortKey.Created);
-        Sort = new SortSpec { Key = key, Descending = desc, FoldersFirst = AppSettings.Current.FoldersFirst };
+        if (!IsSearch && PathUtil.IsDownloads(ActiveFolder))
+        {
+            // Downloads keeps its own order; the tab's stays what it was for every other folder.
+            AppSettings.Current.DownloadsSort = key;
+            AppSettings.Current.DownloadsDescending = desc;
+            AppSettings.SaveSoon();
+        }
+        else TabSort = new SortSpec { Key = key, Descending = desc, FoldersFirst = AppSettings.Current.FoldersFirst };
         _listing?.SetSort(Sort);
-        _columns?.SetSort(Sort);
+        _columns?.SetSort(TabSort);
         _details?.UpdateSortGlyph(Sort);
         if (FocusedItem is { } f) ActiveView?.BringIntoView(f);
         StateChanged?.Invoke();
@@ -360,10 +391,10 @@ public sealed class FolderView : UserControl, IItemViewHost
     /// <summary>Settings changed (hidden files, row density, dates…): redraw everything.</summary>
     public void ApplySettings()
     {
-        Sort = new SortSpec { Key = Sort.Key, Descending = Sort.Descending, FoldersFirst = AppSettings.Current.FoldersFirst };
+        TabSort = new SortSpec { Key = TabSort.Key, Descending = TabSort.Descending, FoldersFirst = AppSettings.Current.FoldersFirst };
         _listing?.SetSort(Sort);
         _listing?.ApplyView();
-        _columns?.SetSort(Sort);
+        _columns?.SetSort(TabSort);
         _columns?.ApplyView();
         _details?.Layout.Raise();
         _details?.InvalidateRows();
@@ -513,7 +544,7 @@ public sealed class FolderView : UserControl, IItemViewHost
         }
 
         _sizeCts?.Cancel();
-        var listing = new FolderListing(CurrentPath, Sort);
+        var listing = new FolderListing(CurrentPath, SortSpec.For(CurrentPath, TabSort));
         var selection = new SelectionModel(listing.Items);
         var old = _listing;
         _listing = listing;
@@ -709,7 +740,7 @@ public sealed class FolderView : UserControl, IItemViewHost
         _tiles?.Detach();
         _listing?.Dispose();
 
-        var listing = FolderListing.ForSearch(root, Sort);
+        var listing = FolderListing.ForSearch(root, TabSort);
         var selection = new SelectionModel(listing.Items);
         _listing = listing;
         _selection = selection;

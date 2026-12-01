@@ -240,6 +240,11 @@ public static class PathUtil
 
     public static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+    private static readonly Lazy<string> DownloadsCached = new(() => Downloads);
+
+    /// <summary>The Downloads folder itself (not folders inside it).</summary>
+    public static bool IsDownloads(string? path) => !string.IsNullOrEmpty(path) && !IsVirtual(path) && Same(path, DownloadsCached.Value);
+
     public static string Downloads
     {
         get

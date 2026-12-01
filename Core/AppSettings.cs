@@ -64,6 +64,9 @@ public sealed class AppSettings
     public string Theme { get; set; } = "Dark";
     public bool RelativeDates { get; set; } = true;
     public bool FoldersFirst { get; set; } = true;
+    /// <summary>Downloads keeps its own order: newest first until it's changed there.</summary>
+    public SortKey DownloadsSort { get; set; } = SortKey.Modified;
+    public bool DownloadsDescending { get; set; } = true;
     public FolderSizeMode FolderSizes { get; set; } = FolderSizeMode.LocalDrives;
     public bool ShowSizeBars { get; set; } = true;
     /// <summary>A heart left of each folder's icon: click it to add or remove the folder from favorites.</summary>

@@ -27,6 +27,22 @@ public sealed class SortSpec
     public bool Descending { get; init; }
     public bool FoldersFirst { get; init; } = true;
 
+    /// <summary>
+    /// How a folder is sorted: Downloads has its own remembered order (newest first unless changed there, folders and
+    /// files mixed so the newest really is on top); everywhere else it's the tab's.
+    /// </summary>
+    public static SortSpec For(string? folder, SortSpec tab)
+    {
+        if (!PathUtil.IsDownloads(folder)) return tab;
+        var s = AppSettings.Current;
+        return new SortSpec
+        {
+            Key = s.DownloadsSort,
+            Descending = s.DownloadsDescending,
+            FoldersFirst = tab.FoldersFirst && s.DownloadsSort is not (SortKey.Modified or SortKey.Created),
+        };
+    }
+
     public IComparer<FileItem> Comparer() => Comparer<FileItem>.Create(Compare);
 
     public int Compare(FileItem a, FileItem b)

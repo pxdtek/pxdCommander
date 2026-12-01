@@ -310,11 +310,11 @@ public sealed partial class MainWindow
     private void ShowTabMenu(PaneView pane, FolderView tab, Control anchor)
     {
         var menu = new ContextMenu { Placement = Avalonia.Controls.PlacementMode.Pointer };
-        menu.Items.Add(Item("Duplicate tab", "plus", () => pane.AddTab(tab.CurrentPath, tab.Mode, tab.Sort)));
+        menu.Items.Add(Item("Duplicate tab", "plus", () => pane.AddTab(tab.CurrentPath, tab.Mode, tab.TabSort)));
         menu.Items.Add(Item("Open in other pane", "dual", () =>
         {
             if (!AppSettings.Current.DualPane) SetDual(true);
-            (pane == _panes[0] ? _panes[1] : _panes[0]).AddTab(tab.CurrentPath, tab.Mode, tab.Sort);
+            (pane == _panes[0] ? _panes[1] : _panes[0]).AddTab(tab.CurrentPath, tab.Mode, tab.TabSort);
         }));
         menu.Items.Add(Item("Move left", "back", () => pane.MoveTab(tab, -1)));
         menu.Items.Add(Item("Move right", "forward", () => pane.MoveTab(tab, 1)));

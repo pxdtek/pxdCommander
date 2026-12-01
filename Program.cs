@@ -117,10 +117,19 @@ internal static class Program
         // A second launch (taskbar, "Open with", a script) hands its paths to the running window instead of starting
         // a second copy with its own caches and watchers.
         if (SingleInstance.TryHandOff(StartupPaths))
+        {
+            // "Show in folder": Windows names the file only after the folder has been opened. Stay behind for it.
+            if (ShowInFolderTarget is { } folder)
+                ShellSelect.Listen(folder, paths => SingleInstance.Send([SingleInstance.Select, .. paths]));
             return;
+        }
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
+
+    /// <summary>The one folder we were started with, if Windows may still have a file in it to point out.</summary>
+    public static string? ShowInFolderTarget =>
+        OperatingSystem.IsWindows() && StartupPaths is [var p] && Directory.Exists(p) ? p : null;
 
     /// <summary>
     /// Windows passes a drive as "%V" → "C:\", and the quote after a trailing backslash is read as a literal quote, so it
