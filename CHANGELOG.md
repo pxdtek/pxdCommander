@@ -3,6 +3,10 @@
 Internal log of what each version added. Not shown in the app yet.
 Bump `<Version>` in `pxdCommander.csproj` for every release, and add an entry here.
 
+## 1.4.8 (2026-12-03)
+- Clicking an image opens that image in the viewer. With Shuffle off it always showed the first image of the folder
+  (a bug in pxd Image Viewer since 1.0.0, fixed there too).
+
 ## 1.4.7 (2026-11-30)
 - Photos show the right way up in the preview pane and Quick Look: the orientation the camera or phone saved in the
   file (EXIF, all eight) is applied. The image viewer already did.
