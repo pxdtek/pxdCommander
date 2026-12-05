@@ -436,6 +436,7 @@ public sealed partial class MainWindow
             if (images.Count > 0)
             {
                 ViewImages(view, images);
+                foreach (var i in images) RecentFiles.Add(i.Path);
                 items = items.Except(images).ToList();
             }
         }
@@ -444,6 +445,7 @@ public sealed partial class MainWindow
             try
             {
                 Shell.Open(item.Path);
+                if (!item.IsDirectory) RecentFiles.Add(item.Path);
             }
             catch (Exception ex)
             {

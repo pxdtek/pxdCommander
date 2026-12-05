@@ -56,6 +56,8 @@ public sealed class AppSettings
     public bool DriveTiles { get; set; }
     /// <summary>Mapped network drives (under NETWORK) as tiles instead of rows; separate from DriveTiles.</summary>
     public bool NetworkDriveTiles { get; set; }
+    /// <summary>The sidebar list under NETWORK shows recently opened files instead of frequent folders.</summary>
+    public bool SidebarRecentFiles { get; set; }
     public ViewMode DefaultView { get; set; } = ViewMode.Details;
     public bool CompactRows { get; set; }
     /// <summary>Accent colour as #RRGGBB (see AccentTheme.Presets).</summary>

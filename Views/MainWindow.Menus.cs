@@ -435,6 +435,24 @@ public sealed partial class MainWindow
         menu.Open(anchor);
     }
 
+    private void ShowRecentFileMenu(string path, Control anchor)
+    {
+        var menu = new ContextMenu { Placement = Avalonia.Controls.PlacementMode.Pointer };
+        menu.Items.Add(Item("Open", "open", () => OpenRecentFile(path, OpenTarget.Here), bold: true));
+        menu.Items.Add(Item("Show in folder", "folder", () => ShowFileInFolder(path, OpenTarget.Here)));
+        menu.Items.Add(Item("Show in new tab", "plus", () => ShowFileInFolder(path, OpenTarget.NewTab)));
+        menu.Items.Add(Item("Show in other pane", "dual", () => ShowFileInFolder(path, OpenTarget.OtherPane)));
+        menu.Items.Add(Sep());
+        menu.Items.Add(Item("Remove from Recent", "close", () =>
+        {
+            RecentFiles.Forget(path);
+            _sidebar.Rebuild();
+        }));
+        if (OperatingSystem.IsWindows())
+            menu.Items.Add(Item("Properties", "info", () => Shell.Properties(Hwnd, [path])));
+        menu.Open(anchor);
+    }
+
     private async Task ShowChecksumAsync(FileItem item)
     {
         Toasts.Show($"Computing checksums of “{item.Name}”…", seconds: 2);

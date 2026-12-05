@@ -3,6 +3,13 @@
 Internal log of what each version added. Not shown in the app yet.
 Bump `<Version>` in `pxdCommander.csproj` for every release, and add an entry here.
 
+## 1.4.9 (2026-12-04)
+- The sidebar list under NETWORK switches between FREQUENT folders and RECENT FILES (the button beside the heading;
+  remembered). Recent files is Windows' own list, so files opened in any app show up; it refreshes when the window
+  comes back to the front. Click opens the file (images in the viewer), middle-click shows it selected in its folder,
+  right-click has Show in folder, new tab or other pane, Remove from Recent and Properties. Files opened in Commander
+  are added to Windows' recent list too (Core/RecentFiles.cs).
+
 ## 1.4.8 (2026-12-03)
 - Clicking an image opens that image in the viewer. With Shuffle off it always showed the first image of the folder
   (a bug in pxd Image Viewer since 1.0.0, fixed there too).

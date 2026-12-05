@@ -23,6 +23,9 @@ public sealed class Sidebar : UserControl
     public event Action<string, IReadOnlyList<string>, DragDropEffects>? Drop;
     public event Action<int>? ShowLabel;
     public event Action<string, Control>? EntryMenu;
+    /// <summary>A recent file was clicked (Here = open it; NewTab = show it in its folder).</summary>
+    public event Action<string, OpenTarget>? OpenFile;
+    public event Action<string, Control>? FileMenu;
     /// <summary>The eject button on a mounted image was clicked (drive root).</summary>
     public event Action<string>? Unmount;
     public event Action<Core.Remote.Connection, bool>? ConnectionOpen;
@@ -220,29 +223,7 @@ public sealed class Sidebar : UserControl
         _root.Children.Add(Entry("Network", PathUtil.NetworkPath, "network", null, "Computers on your network, and the folders they share"));
         _root.Children.Add(networkDrivesPanel);
 
-        var recent = Frecency.Ranked(40)
-            .Select(r => r.Path)
-            .Where(p => !AppSettings.Current.Favorites.Contains(p, PathUtil.Comparer) && !PathUtil.IsRoot(p))
-            .Take(7)
-            .ToList();
-        if (recent.Count > 0)
-        {
-            var clear = new Button { Content = "Clear all", FontSize = 10.5, Padding = new Thickness(6, 1), MinHeight = 0, Height = 20, Width = double.NaN };
-            clear.Classes.Add("icon");
-            ToolTip.SetTip(clear, "Forget every recent folder");
-            clear.Click += (_, _) =>
-            {
-                Frecency.Clear();
-                Rebuild();
-            };
-            var header = new DockPanel { Margin = new Thickness(0, 6, 2, 0) };
-            DockPanel.SetDock(clear, Dock.Right);
-            header.Children.Add(clear);
-            header.Children.Add(Header("FREQUENT"));
-            _root.Children.Add(header);
-            foreach (var r in recent)
-                _root.Children.Add(Entry(PathUtil.DisplayName(r), r, "clock", null, tooltip: r, removable: true));
-        }
+        AddRecentSection();
 
         if (Labels.Any)
         {
@@ -267,6 +248,119 @@ public sealed class Sidebar : UserControl
                 ToolTip.SetTip(b, $"Everything labelled {Labels.All[i].Name}");
                 _root.Children.Add(b);
             }
+        }
+        SetCurrent(_current);
+    }
+
+    /// <summary>How many recent files the sidebar lists.</summary>
+    public const int RecentFileCount = 10;
+
+    /// <summary>
+    /// FREQUENT (folders you go to most) or RECENT FILES (Windows' list of files opened in any app); the button beside
+    /// the heading switches.
+    /// </summary>
+    private Panel? _recentPanel;
+    private bool _recentFilling;
+
+    /// <summary>Re-reads RECENT FILES (files opened in other apps meanwhile), when it's showing.</summary>
+    public async void RefreshRecentFiles()
+    {
+        if (_recentPanel is not { } panel || _recentFilling) return;
+        await FillRecentFilesAsync(panel);
+    }
+
+    private void AddRecentSection()
+    {
+        _recentPanel = null;
+        var files = OperatingSystem.IsWindows() && AppSettings.Current.SidebarRecentFiles;
+        var folders = files ? [] : Frecency.Ranked(40)
+            .Select(r => r.Path)
+            .Where(p => !AppSettings.Current.Favorites.Contains(p, PathUtil.Comparer) && !PathUtil.IsRoot(p))
+            .Take(7)
+            .ToList();
+
+        var header = new DockPanel { Margin = new Thickness(0, 6, 2, 0) };
+        if (OperatingSystem.IsWindows())
+        {
+            var swap = new Button { Content = Glyphs.Icon(files ? "folder" : "file", 12), Width = 22, Height = 20, CornerRadius = new CornerRadius(5) };
+            swap.Classes.Add("icon");
+            ToolTip.SetTip(swap, files ? "Show frequent folders instead" : "Show recent files instead");
+            swap.Click += (_, _) =>
+            {
+                AppSettings.Current.SidebarRecentFiles = !AppSettings.Current.SidebarRecentFiles;
+                AppSettings.SaveSoon();
+                Rebuild();
+            };
+            DockPanel.SetDock(swap, Dock.Right);
+            header.Children.Add(swap);
+        }
+        else if (folders.Count == 0) return;
+        if (!files && folders.Count > 0)
+        {
+            var clear = new Button { Content = "Clear all", FontSize = 10.5, Padding = new Thickness(6, 1), MinHeight = 0, Height = 20, Width = double.NaN };
+            clear.Classes.Add("icon");
+            ToolTip.SetTip(clear, "Forget every recent folder");
+            clear.Click += (_, _) =>
+            {
+                Frecency.Clear();
+                Rebuild();
+            };
+            DockPanel.SetDock(clear, Dock.Right);
+            header.Children.Add(clear);
+        }
+        header.Children.Add(Header(files ? "RECENT FILES" : "FREQUENT"));
+        _root.Children.Add(header);
+
+        if (!files)
+        {
+            foreach (var r in folders)
+                _root.Children.Add(Entry(PathUtil.DisplayName(r), r, "clock", null, tooltip: r, removable: true));
+            if (folders.Count == 0) _root.Children.Add(Placeholder("Folders you open often show up here"));
+            return;
+        }
+        var panel = new StackPanel { Spacing = 1 };
+        _root.Children.Add(panel);
+        _recentPanel = panel;
+        _ = FillRecentFilesAsync(panel);
+    }
+
+    private static TextBlock Placeholder(string text) => new()
+    {
+        Text = text,
+        Foreground = Skin.Faint,
+        FontSize = 11.5,
+        Margin = new Thickness(10, 2, 0, 2),
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    /// <summary>Read in the background: a recent file on a sleeping network drive can take seconds to check.</summary>
+    private async Task FillRecentFilesAsync(Panel panel)
+    {
+        _recentFilling = true;
+        var lookup = Task.Run(() => RecentFiles.List(RecentFileCount));
+        await Task.WhenAny(lookup, Task.Delay(3000));
+        var list = lookup.IsCompletedSuccessfully ? lookup.Result : [];
+        _recentFilling = false;
+        if (!ReferenceEquals(panel, _recentPanel)) return; // the sidebar was rebuilt meanwhile
+        _entries.RemoveAll(e => panel.Children.Contains(e.Button));
+        panel.Children.Clear();
+        if (list.Count == 0)
+            panel.Children.Add(Placeholder(lookup.IsCompleted ? "Files you open show up here" : "Recent files are taking a while…"));
+        foreach (var f in list)
+        {
+            var kind = FileKinds.OfExtension(Path.GetExtension(f.Path));
+            var glyph = kind switch
+            {
+                FileKind.Image => "image",
+                FileKind.Video => "video",
+                FileKind.Audio => "audio",
+                FileKind.Document or FileKind.Text => "doc",
+                FileKind.Code => "code",
+                FileKind.Archive => "archive",
+                _ => "file",
+            };
+            var tip = $"{f.Path}\nOpened {Formatting.Date(f.Opened, relative: true)}\nClick to open · middle-click to show it in its folder · right-click for options";
+            panel.Children.Add(Entry(Path.GetFileName(f.Path), f.Path, glyph, FallbackIcons.KindColor(kind), tip, removable: true, isFile: true));
         }
         SetCurrent(_current);
     }
@@ -318,7 +412,7 @@ public sealed class Sidebar : UserControl
         Background = Brushes.Transparent,
     };
 
-    private Button Entry(string name, string path, string glyph, Color? tint, string? tooltip = null, bool removable = false)
+    private Button Entry(string name, string path, string glyph, Color? tint, string? tooltip = null, bool removable = false, bool isFile = false)
     {
         var icon = Glyphs.Icon(glyph, 16, tint is { } t ? new SolidColorBrush(t) : null);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
@@ -332,11 +426,12 @@ public sealed class Sidebar : UserControl
             // A small × that shows on hover removes the folder from the list.
             var remove = new Button { Content = Glyphs.Icon("close", 11), Width = 20, Height = 20, CornerRadius = new CornerRadius(5), Opacity = 0 };
             remove.Classes.Add("icon");
-            ToolTip.SetTip(remove, "Remove from Frequent");
+            ToolTip.SetTip(remove, isFile ? "Remove from Recent" : "Remove from Frequent");
             remove.Click += (_, e) =>
             {
                 e.Handled = true;
-                Frecency.Forget(path);
+                if (isFile) RecentFiles.Forget(path);
+                else Frecency.Forget(path);
                 Rebuild();
             };
             Grid.SetColumn(remove, 2);
@@ -344,7 +439,8 @@ public sealed class Sidebar : UserControl
             b.PointerEntered += (_, _) => remove.Opacity = 1;
             b.PointerExited += (_, _) => remove.Opacity = 0;
         }
-        Wire(b, path);
+        if (isFile) WireFile(b, path);
+        else Wire(b, path);
         ToolTip.SetTip(b, tooltip ?? path);
         _entries.Add((b, path));
         return b;
@@ -508,6 +604,17 @@ public sealed class Sidebar : UserControl
             : item?.DriveDescription is { } desc ? $"{label} — {desc}" : label);
         _entries.Add((b, d.RootDirectory.FullName));
         return b;
+    }
+
+    /// <summary>Recent files: open on click, their folder on middle-click; not a drop target.</summary>
+    private void WireFile(Button b, string path)
+    {
+        b.Click += (_, _) => OpenFile?.Invoke(path, OpenTarget.Here);
+        b.PointerReleased += (_, e) =>
+        {
+            if (e.InitialPressMouseButton == MouseButton.Middle) OpenFile?.Invoke(path, OpenTarget.NewTab);
+            else if (e.InitialPressMouseButton == MouseButton.Right) FileMenu?.Invoke(path, b);
+        };
     }
 
     private void Wire(Button b, string path)

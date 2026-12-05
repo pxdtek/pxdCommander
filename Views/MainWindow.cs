@@ -159,6 +159,8 @@ public sealed partial class MainWindow : Window, IAppHost
         _sidebar.Drop += (target, paths, effect) => _ = StartTransfer(paths, target, effect == DragDropEffects.Move);
         _sidebar.ShowLabel += label => ShowLabelled(label);
         _sidebar.EntryMenu += (path, anchor) => ShowSidebarMenu(path, anchor);
+        _sidebar.OpenFile += (path, target) => OpenRecentFile(path, target);
+        _sidebar.FileMenu += (path, anchor) => ShowRecentFileMenu(path, anchor);
         _sidebar.Unmount += root => _ = UnmountAsync(root);
         _sidebar.ConnectionOpen += (c, newTab) => OpenConnection(c, newTab);
         _sidebar.ConnectionMenu += (c, anchor) => ShowConnectionMenu(c, anchor);
@@ -212,6 +214,7 @@ public sealed partial class MainWindow : Window, IAppHost
         Opened += (_, _) => Dispatcher.UIThread.Post(() => CurrentView?.FocusList(), DispatcherPriority.Background);
         Opened += (_, _) => _ = UpdatePrompt.CheckOnStartAsync(this);
         Activated += (_, _) => _activePane.Current?.InvalidateRows();
+        Activated += (_, _) => _sidebar.RefreshRecentFiles(); // files opened in other apps meanwhile
         AccentTheme.Changed += OnAccentChanged;
         Closed += (_, _) => AccentTheme.Changed -= OnAccentChanged;
         FolderView.FolderSizesSwitched += RefreshAllFolderSizes;
@@ -467,6 +470,68 @@ public sealed partial class MainWindow : Window, IAppHost
                 if (CurrentView is { } v)
                 {
                     _ = v.NavigateAsync(path);
+                    v.FocusList();
+                }
+                break;
+        }
+    }
+
+    /// <summary>A file from the sidebar's RECENT FILES: open it, or show it in its folder (selected).</summary>
+    private void OpenRecentFile(string path, OpenTarget target)
+    {
+        if (!File.Exists(path))
+        {
+            Toasts.Show($"“{Path.GetFileName(path)}” isn't there any more.", ToastKind.Error);
+            RecentFiles.Forget(path);
+            _sidebar.Rebuild();
+            return;
+        }
+        if (target != OpenTarget.Here)
+        {
+            ShowFileInFolder(path, target);
+            return;
+        }
+        RecentFiles.Add(path);
+        if (AppSettings.Current.OpenImagesInViewer && pxdImageViewer.ImageLoader.IsImage(path))
+        {
+            EnsureViewer();
+            try
+            {
+                var w = pxdImageViewer.ViewerWindow.Show(path);
+                w.Icon ??= Icon;
+            }
+            catch (Exception ex)
+            {
+                Toasts.Show("Couldn't open the viewer: " + ex.Message, ToastKind.Error);
+            }
+        }
+        else
+        {
+            try { Shell.Open(path); }
+            catch (Exception ex) { Toasts.Show($"Couldn't open “{Path.GetFileName(path)}”: {ex.Message}", ToastKind.Error); }
+        }
+        // Opening it moved it to the top of Windows' list.
+        DispatcherTimer.RunOnce(() => _sidebar.RefreshRecentFiles(), TimeSpan.FromSeconds(1));
+    }
+
+    private void ShowFileInFolder(string path, OpenTarget target)
+    {
+        if (Path.GetDirectoryName(path) is not { } folder) return;
+        var name = Path.GetFileName(path);
+        switch (target)
+        {
+            case OpenTarget.OtherPane:
+                if (!AppSettings.Current.DualPane) SetDual(true);
+                _ = OtherPane.Current?.NavigateAsync(folder, name);
+                break;
+            case OpenTarget.NewTab:
+                OpenInNewTab(folder, false);
+                _ = CurrentView?.RevealAsync([name]);
+                break;
+            default:
+                if (CurrentView is { } v)
+                {
+                    _ = v.NavigateAsync(folder, name);
                     v.FocusList();
                 }
                 break;
