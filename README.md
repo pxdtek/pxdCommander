@@ -18,6 +18,7 @@ A fast two-pane file manager for Windows, built to replace File Explorer: tabs, 
 - **Git status** on files and folders, **folder sizes** with size bars, and natural sort (`file2` before `file10`).
 - **Go anywhere** (Ctrl+K): jump to a folder, file or command by typing a few letters.
 - **Command palette** (Ctrl+Shift+P) with every command and its shortcut.
+- **Send feedback** from Settings ▸ About: report a problem, ask a question or suggest an idea without leaving the app. You get a ticket number and a page to follow it, plus an answer by email if you leave an address. Diagnostic info (app version, system and settings.json; never saved connections or passwords) is included only if you leave it ticked, and you can read it first.
 
 ### File operations
 - **Background job queue** for copy, move, delete and zip, with conflict handling, pause, and **undo / redo**.

@@ -179,6 +179,14 @@ public static class SettingsView
                     if ((windows.FirstOrDefault(w => w.IsActive) ?? windows.FirstOrDefault()) is { } owner)
                         _ = UpdatePrompt.CheckNowAsync(owner);
                 })),
+                Section("FEEDBACK AND SUPPORT"),
+                Row("Send feedback", "Report a problem, ask a question or suggest an idea. You get a ticket to follow, and an answer by email if you leave one", Dialogs.Btn("Send feedback", null, () =>
+                {
+                    tcs.TrySetResult(true);
+                    if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life) return;
+                    var windows = life.Windows.OfType<MainWindow>().ToList();
+                    Feedback.Show(windows.FirstOrDefault(w => w.IsActive) ?? windows.FirstOrDefault());
+                })),
                 Section("YOUR DATA"),
                 Note("Settings, history, labels and remembered folder sizes are kept in " + AppPaths.Data),
             ],
