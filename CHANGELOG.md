@@ -3,7 +3,7 @@
 Internal log of what each version added. Not shown in the app yet.
 Bump `<Version>` in `pxdCommander.csproj` for every release, and add an entry here.
 
-## 1.4.10 (2026-12-17)
+## 1.5.1 (2026-12-17)
 - "Show in folder" from a browser brings the open window to the front: the copy Windows starts passes its foreground
   right on (AllowSetForegroundWindow) and the open copy raises itself (MainWindow.BringToFront), also after selecting.
 - Right-click › Compress video (one or more videos): High quality (H.265), Balanced (H.265), Small 720p (H.265) and For

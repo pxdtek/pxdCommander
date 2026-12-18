@@ -167,13 +167,16 @@ public static class AppIcon
         foreach (var p in pngs) bw.Write(p);
     }
 
-    public static WindowIcon CreateWindowIcon(int size = 128)
+    public static WindowIcon CreateWindowIcon(int size = 128) => new(Render(size));
+
+    /// <summary>The mark as a bitmap (the Send feedback window's title bar).</summary>
+    public static RenderTargetBitmap Render(int size)
     {
         var tile = Build(size);
         tile.Measure(new Size(size, size));
         tile.Arrange(new Rect(0, 0, size, size));
         var bitmap = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96, 96));
         bitmap.Render(tile);
-        return new WindowIcon(bitmap);
+        return bitmap;
     }
 }

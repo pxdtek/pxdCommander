@@ -24,6 +24,9 @@ public partial class App : Application
             return;
         }
 
+        // pxd App Standard: the Send feedback window (its title bar, and feedback.json kept with the app's data).
+        Styles.Add(pxdStandard.pxdChrome.Styles());
+        pxdStandard.pxdChrome.Configure("pxdCommander", AppPaths.Data);
         AppSettings.Load();
         Frecency.Load();
         Labels.Load();

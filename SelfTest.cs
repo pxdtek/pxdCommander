@@ -155,6 +155,11 @@ internal static class SelfTest
             }
 
             UpdateChecks(root, Check);
+
+            // Send feedback: a ticket to a stand-in desk on this computer (never the real one); no window, as nothing here sets up Avalonia.
+            pxdStandard.pxdChrome.Configure("pxdCommander", Path.Combine(root, "data"));
+            var feedback = Feedback.SelfTest(root, drawWindow: false);
+            Check(feedback.Ok, "send feedback: " + feedback.Detail);
         }
         catch (Exception ex)
         {
