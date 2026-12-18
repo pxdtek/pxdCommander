@@ -108,6 +108,18 @@ public sealed class JobQueue
         return Enqueue(job, new ExtractRunner(job, _ui));
     }
 
+    /// <summary>Compresses videos with FFmpeg, each into a new .mp4 beside it (originals untouched).</summary>
+    public FileJob CompressVideos(IReadOnlyList<string> videos, VideoPreset preset, string ffmpeg)
+    {
+        var items = NormalizeAll(videos);
+        var job = new FileJob
+        {
+            Kind = JobKind.CompressVideo, Sources = items,
+            Title = $"Compressing {(items.Length == 1 ? $"“{OpsPath.DisplayName(items[0])}”" : $"{items.Length} videos")} ({VideoPresets.Label(preset)})",
+        };
+        return Enqueue(job, new TranscodeRunner(job, _ui, ffmpeg, preset));
+    }
+
     /// <summary>Forgets finished jobs.</summary>
     public void ClearFinished()
     {

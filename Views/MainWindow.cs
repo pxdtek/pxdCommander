@@ -455,6 +455,18 @@ public sealed partial class MainWindow : Window, IAppHost
         if (pane != _activePane) SetActive(pane);
     }
 
+    /// <summary>
+    /// Restores and raises this window. Activate() alone only flashes the taskbar button when another app is in front;
+    /// SetForegroundWindow works when whoever started the hand-off passed on its foreground right (SingleInstance.Send).
+    /// </summary>
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle()?.Handle is { } h && h != IntPtr.Zero)
+            Platform.Win32.NativeMethods.SetForegroundWindow(h);
+    }
+
     private void OpenFromSidebar(string path, OpenTarget target)
     {
         switch (target)

@@ -227,6 +227,7 @@ public sealed class OpsPanel : UserControl
             JobKind.Move => "swap",
             JobKind.Delete or JobKind.Recycle => "trash",
             JobKind.Compress or JobKind.Extract => "archive",
+            JobKind.CompressVideo => "video",
             _ => "zap",
         };
         public string Title => job.Title;
@@ -242,7 +243,7 @@ public sealed class OpsPanel : UserControl
         public double BytesPerSecond => job.BytesPerSecond;
         public TimeSpan? Remaining => job.Remaining;
         public string? ErrorMessage => job.ErrorMessage;
-        public bool CanPause => job.Kind != JobKind.Recycle;
+        public bool CanPause => job.Kind is not (JobKind.Recycle or JobKind.CompressVideo); // FFmpeg can't be paused, only stopped
         public void Pause() => job.Pause();
         public void Resume() => job.Resume();
         public void Cancel() => job.Cancel();

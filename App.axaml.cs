@@ -70,19 +70,19 @@ public partial class App : Application
         {
             var w = new MainWindow(paths, restoreSession: false);
             w.Show();
-            w.Activate();
+            w.BringToFront();
             return;
         }
         if (paths[0] == SingleInstance.Select)
         {
             Reveal(target, paths.Skip(1).ToList());
+            target.BringToFront();
             return;
         }
         // Already looking at that folder: no second tab of it.
         if (paths is not [var only] || !PathUtil.Same(target.CurrentView?.CurrentPath, only) || target.CurrentView!.IsSearch)
             foreach (var p in paths) target.OpenInNewTab(p, false);
-        if (target.WindowState == WindowState.Minimized) target.WindowState = WindowState.Normal;
-        target.Activate();
+        target.BringToFront();
     }
 
     /// <summary>Selects files in the tab that just opened their folder (or a new one, if it's gone meanwhile).</summary>

@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace pxdCommander.Core;
@@ -51,6 +52,9 @@ public static class SingleInstance
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
             client.Connect(2000);
+            // We were started by the app in front (a browser's "Show in folder", Explorer): pass its right to take the
+            // foreground on to the open copy, or Windows only flashes its taskbar button.
+            if (OperatingSystem.IsWindows()) try { AllowSetForegroundWindow(-1 /* ASFW_ANY */); } catch { }
             using var writer = new StreamWriter(client);
             // Relative paths mean something only in this process's working folder.
             writer.WriteLine(JsonSerializer.Serialize(paths.Select(p => p == Select ? p : SafeFullPath(p)).ToArray()));
@@ -63,6 +67,9 @@ public static class SingleInstance
             return false;
         }
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     public static void StartServer()
     {

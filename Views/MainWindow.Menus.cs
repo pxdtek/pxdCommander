@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using pxdCommander.Core;
+using pxdCommander.Ops;
 using pxdCommander.Core.Remote;
 using pxdCommander.Platform.Win32;
 
@@ -148,6 +149,18 @@ public sealed partial class MainWindow
             {
                 yield return Item("Extract here", "archive", () => Extract(first, false));
                 yield return Item($"Extract to “{Path.GetFileNameWithoutExtension(first.Name)}\\”", "archive", () => Extract(first, true));
+            }
+            if (OperatingSystem.IsWindows() && items.All(i => i.Kind == ItemKind.File && !i.IsRemote && FileKinds.Of(i) == FileKind.Video))
+            {
+                var videos = items.Select(i => i.Path).ToList();
+                var compress = Sub(single ? "Compress video" : $"Compress {items.Count} videos", "video");
+                foreach (var preset in Enum.GetValues<VideoPreset>())
+                {
+                    var mi = Item(VideoPresets.Label(preset), null, () => _ = CompressVideosAsync(videos, preset, view));
+                    ToolTip.SetTip(mi, VideoPresets.Hint(preset) + ". The original stays as it is.");
+                    compress.Items.Add(mi);
+                }
+                yield return compress;
             }
         }
         if (items.Any(i => i.Kind == ItemKind.Folder))

@@ -3,6 +3,16 @@
 Internal log of what each version added. Not shown in the app yet.
 Bump `<Version>` in `pxdCommander.csproj` for every release, and add an entry here.
 
+## 1.4.10 (2026-12-17)
+- "Show in folder" from a browser brings the open window to the front: the copy Windows starts passes its foreground
+  right on (AllowSetForegroundWindow) and the open copy raises itself (MainWindow.BringToFront), also after selecting.
+- Right-click › Compress video (one or more videos): High quality (H.265), Balanced (H.265), Small 720p (H.265) and For
+  sharing 1080p (H.264). Each makes "name (compressed).mp4" beside the original, which is never changed. Runs in the
+  jobs panel (progress, time left, cancel; undo removes the result) at below-normal priority, on the graphics card's
+  encoder when there is one (NVENC, Quick Sync, AMF; the processor's encoder when the card refuses a video). A result
+  that isn't smaller is thrown away. Uses an installed FFmpeg (not bundled); offers to install Gyan.FFmpeg.Essentials
+  with winget otherwise (Core/Ffmpeg.cs, Ops/VideoEngine.cs).
+
 ## 1.4.9 (2026-12-04)
 - The sidebar list under NETWORK switches between FREQUENT folders and RECENT FILES (the button beside the heading;
   remembered). Recent files is Windows' own list, so files opened in any app show up; it refreshes when the window

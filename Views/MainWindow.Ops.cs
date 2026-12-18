@@ -420,6 +420,32 @@ public sealed partial class MainWindow
         Track(job, CurrentView);
     }
 
+    /// <summary>Right-click › Compress video: finds FFmpeg (offering to install it), then queues the job.</summary>
+    private async Task CompressVideosAsync(IReadOnlyList<string> videos, VideoPreset preset, FolderView view)
+    {
+        var ffmpeg = await Task.Run(Ffmpeg.Find);
+        if (ffmpeg is null)
+        {
+            if (!await Dialogs.ConfirmAsync("Compress videos",
+                    "Compressing videos uses FFmpeg, a free video tool. It isn't part of pxd Commander, so the app stays small; " +
+                    $"it's installed separately with winget ({Ffmpeg.WingetId}, a few hundred MB) and is only used when you compress a video.\n\nInstall FFmpeg now?",
+                    "Install FFmpeg"))
+                return;
+            Toasts.Show("Installing FFmpeg… this can take a minute.", seconds: 6);
+            try
+            {
+                ffmpeg = await Ffmpeg.InstallAsync();
+                Toasts.Show("FFmpeg is installed.", ToastKind.Success, seconds: 3);
+            }
+            catch (Exception ex)
+            {
+                Toasts.Show(ex.Message, ToastKind.Error, seconds: 10);
+                return;
+            }
+        }
+        Track(_queue.CompressVideos(videos, preset, ffmpeg), view);
+    }
+
     // ---- Opening -------------------------------------------------------------------------------------------------------
 
     public void OpenItems(FolderView view, IReadOnlyList<FileItem> items)
@@ -480,6 +506,7 @@ public sealed partial class MainWindow
             Toasts.Show($"{job.Title}: {Formatting.Count(job.Problems.Count, "item")} skipped — {job.Problems[0].Reason}", ToastKind.Error, seconds: 8);
 
         if (!undoing) RecordUndo(job);
+        if (job.Kind == JobKind.CompressVideo && job.State == JobState.Completed && job.Created.Count > 0) ShowVideoSavings(job);
 
         if (job.Kind == JobKind.Move)
             foreach (var (from, to) in job.Moved) Labels.Moved(from, to);
@@ -490,7 +517,7 @@ public sealed partial class MainWindow
         // Select what arrived, once it's listed.
         var arrived = job.Kind switch
         {
-            JobKind.Copy or JobKind.Compress or JobKind.Extract => job.Created,
+            JobKind.Copy or JobKind.Compress or JobKind.Extract or JobKind.CompressVideo => job.Created,
             JobKind.Move => job.Moved.Select(m => m.To).ToList(),
             _ => [],
         };
@@ -518,6 +545,28 @@ public sealed partial class MainWindow
         _preview.Reload();
     }
 
+    /// <summary>"Saved 1.2 GB (64 %)": the originals against what was made from them.</summary>
+    private static void ShowVideoSavings(FileJob job)
+    {
+        long before = 0, after = 0;
+        foreach (var made in job.Created)
+        {
+            var name = Path.GetFileNameWithoutExtension(made);
+            var src = job.Sources.FirstOrDefault(s => PathUtil.Same(Path.GetDirectoryName(s), Path.GetDirectoryName(made))
+                && name.StartsWith(Path.GetFileNameWithoutExtension(s) + " (", StringComparison.OrdinalIgnoreCase));
+            try
+            {
+                if (src is null) continue;
+                before += new FileInfo(src).Length;
+                after += new FileInfo(made).Length;
+            }
+            catch { }
+        }
+        if (before <= 0) return;
+        var what = job.Created.Count == 1 ? $"“{Path.GetFileName(job.Created[0])}”" : $"{job.Created.Count} videos";
+        Toasts.Show($"Compressed {what}: {Formatting.Size(before)} → {Formatting.Size(after)}, saved {(before - after) * 100.0 / before:0} %. The original is kept.", ToastKind.Success, seconds: 8);
+    }
+
     private void RecordUndo(FileJob job)
     {
         if (job.State is not (JobState.Completed or JobState.Cancelled or JobState.Failed)) return;
@@ -532,10 +581,10 @@ public sealed partial class MainWindow
                     () => WaitFor(_queue.Copy(sources, dest))));
                 break;
             }
-            case JobKind.Compress or JobKind.Extract when job.Created.Count > 0:
+            case JobKind.Compress or JobKind.Extract or JobKind.CompressVideo when job.Created.Count > 0:
             {
                 var created = job.Created;
-                UndoStack.Push(new UndoEntry(job.Kind == JobKind.Compress ? $"zip {Describe(created)}" : $"extract of {Describe(created)}", () => RemoveCreatedAsync(created)));
+                UndoStack.Push(new UndoEntry(job.Kind switch { JobKind.Compress => $"zip {Describe(created)}", JobKind.Extract => $"extract of {Describe(created)}", _ => $"compressed {Describe(created)}" }, () => RemoveCreatedAsync(created)));
                 break;
             }
             case JobKind.Move when job.Moved.Count > 0:

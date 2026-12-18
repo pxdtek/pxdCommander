@@ -1,6 +1,6 @@
 namespace pxdCommander.Ops;
 
-public enum JobKind { Copy, Move, Delete, Recycle, Compress, Extract }
+public enum JobKind { Copy, Move, Delete, Recycle, Compress, Extract, CompressVideo }
 
 public enum JobState { Queued, Scanning, Running, Paused, Completed, Failed, Cancelled }
 
